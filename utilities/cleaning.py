@@ -36,8 +36,6 @@ def find_outliers(df, col):
     print(f"Median: {df[col].median()}")
     print(f"Outliers found: {len(outliers)}")
 
-    return outliers
-
 def check_categories(df):
     cols =df.columns
     cols = [col for col in cols if col in ["Ship Mode", "Segment", "Region", "Category", "Sub-Category"]]
@@ -48,6 +46,31 @@ def check_categories(df):
         print(f"Categories in {col}")
         print(df[col].value_counts())
         print()
+
+def standardize_text(df):
+    excl = ["Order Id", "Order Date", "Ship Date", "Customer ID", "Product ID"]
+
+    cols = df.columns
+    cols = [col for col in cols if col not in excl and not pd.api.types.is_numeric_dtype(df[col])]
+
+    for col in cols:
+        df[col] = df[col].str.strip().str.title()
+
+def cleaning_data(df):
+    standardize_text(df)
+
+    df = df.drop_duplicates().reset_index(drop=True)
+
+    # Handle missing values
+    df = df.dropna(subset=["Sales"]).reset_index(drop=True)
+    df["Postal Code"] = df["Postal Code"].fillna("Unknown")
+
+    df["Order Date"] = pd.to_datetime(df["Order Date"], format="mixed", dayfirst=False)
+    df["Ship Date"] = pd.to_datetime(df["Ship Date"], format="mixed", dayfirst=False)
+
+    return df
+
+
 
 
 
