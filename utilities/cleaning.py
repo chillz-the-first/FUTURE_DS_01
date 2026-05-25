@@ -48,12 +48,9 @@ def check_categories(df):
         print()
 
 def standardize_text(df):
-    excl = ["Order Id", "Order Date", "Ship Date", "Customer ID", "Product ID"]
+    cols_to_clean = ["Region", "Ship Mode", "Category", "Segment", "Sub-Category"]
 
-    cols = df.columns
-    cols = [col for col in cols if col not in excl and not pd.api.types.is_numeric_dtype(df[col])]
-
-    for col in cols:
+    for col in cols_to_clean:
         df[col] = df[col].str.strip().str.title()
 
 def cleaning_data(df):
