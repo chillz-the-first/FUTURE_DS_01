@@ -9,3 +9,17 @@ def get_regional_performance(df):
     ).sort_values("Total_Sales", ascending=False).reset_index()
 
     print(f"Regional Performance:\n{performance}")
+    return performance
+
+def top_products(df):
+    products = df.groupby("Product Name").agg(
+        Total_Sales = ("Sales", "sum"),
+        Total_Profit = ("Profit", "sum"),
+        Count = ("Sales", "count"),
+    ).sort_values("Total_Sales", ascending=False).reset_index()
+
+    # products.columns = ["Product Name", "Total_Sales", "Total_Profit", "Count"]
+
+    print(f"Top Products:\n{products.head(10)}")
+    return products
+
