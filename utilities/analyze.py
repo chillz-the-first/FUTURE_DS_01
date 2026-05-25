@@ -11,7 +11,7 @@ def get_regional_performance(df):
     print(f"Regional Performance:\n{performance}")
     return performance
 
-def top_products(df):
+def get_top_products(df):
     products = df.groupby("Product Name").agg(
         Total_Sales = ("Sales", "sum"),
         Total_Profit = ("Profit", "sum"),
@@ -22,4 +22,29 @@ def top_products(df):
 
     print(f"Top Products:\n{products.head(10)}")
     return products
+
+def get_high_value_categories(df):
+    categories = df.groupby("Category").agg(
+        Total_Sales = ("Sales", "sum"),
+        Total_Profit = ("Profit", "sum"),
+        Count = ("Sales", "count"),
+    ).sort_values("Total_Sales", ascending=False).reset_index()
+    print(f"Most valuable categories:\n{categories}")
+
+    sub_categories = df.groupby("Sub-Category").agg(
+        Total_Sales = ("Sales", "sum"),
+        Total_Profit = ("Profit", "sum"),
+        Count = ("Sales", "count"),
+    ).sort_values("Total_Profit", ascending=False).reset_index()
+    print(f"\n\nMost valuable sub-categories:\n{sub_categories}")
+
+    combined = df.groupby(["Category", "Sub-Category"]).agg(
+        Total_Sales = ("Sales", "sum"),
+        Total_Profit = ("Profit", "sum"),
+        Count = ("Sales", "count"),
+    )
+    print(f"\n\nMost valuable categories and sub-categories combined:\n{combined}")
+
+    return combined
+
 
