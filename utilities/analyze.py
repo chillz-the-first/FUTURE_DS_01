@@ -59,4 +59,21 @@ def get_revenue_trends(df):
 
     return monthly_revenue
 
+def discount_analysis(df):
+    df["Discount_Tier"] = pd.cut(
+        df["Discount"],
+        bins=[-0.001, 0.0, 0.15, 0.30, 0.50, 1.0],
+        labels=["No Discount", "Light (1-15%)", "Moderate (16-30%)", "High (31-50%)", "Deep (50%+)"],
+        include_lowest=True,
+        ordered=False,
+    )
+
+    bins_grouped = df.groupby("Discount_Tier").agg(
+        Avg_Profit = ("Profit", "mean"),
+        Avg_Sales = ("Sales", "mean"),
+        Count = ("Sales", "count"),
+    ).sort_values("Avg_Profit", ascending=False).reset_index()
+
+    return bins_grouped
+
 
