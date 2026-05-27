@@ -138,29 +138,30 @@ def sub_category_analysis(df):
 
     return grouped
 
-def get_dashboard(df, performance, sub, revenue, discount):
-    fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(16, 12))
-    # Current has only 1 row and 2 columns
+def plot_regional(performance, ax):
+    """Grouped bar chart: sales vs profit per region."""
+    data = performance.drop(columns=["Count"])
+    melted = data.melt(id_vars="Region", var_name="Metric", value_name="Amount")
 
-    # Row 1, column 1
-    performance = performance.drop(columns=["Count"])
-    performance_melted = performance.melt(id_vars="Region", var_name="Metric", value_name="Amount")
     sns.barplot(
-        data=performance_melted,
+        data=melted,
         x="Region",
         y="Amount",
         hue="Metric",
         palette="Set2",
-        ax=axes[0, 0]
+        ax=ax,
     )
-    axes[0, 0].set_title("Regional performance")
-    axes[0, 0].set(xlabel="Region", ylabel="Amount ($)")
+    ax.set_title("Regional performance")
+    ax.set(xlabel="Region", ylabel="Amount ($)")
 
-    for container in axes[0, 0].containers:
-        axes[0, 0].bar_label(container, fmt="$%.0f", fontsize=10, padding=3)
+    for container in ax.containers:
+        ax.bar_label(container, fmt="$%.0f", fontsize=10, padding=3)
 
-    # Row 1, column 2
-    colors = ["#ff474c" if v < 0 else "#90EE90" for v in sub["Total_Profit"]]
+
+def plot_sub_category(sub, ax):
+    """Bar chart of total profit per sub-category, red for unprofitable."""
+    colors = [COLOR_NEGATIVE if v < 0 else COLOR_POSITIVE for v in sub["Total_Profit"]]
+
     sns.barplot(
         data=sub,
         x="Sub-Category",
@@ -168,37 +169,41 @@ def get_dashboard(df, performance, sub, revenue, discount):
         palette=colors,
         hue="Sub-Category",
         legend=False,
-        ax=axes[0, 1],
+        ax=ax,
     )
-    axes[0, 1].set_title("Profit by sub-category")
-    axes[0, 1].set(xlabel="Sub-Category", ylabel="Total Profit ($)")
-    axes[0, 1].tick_params(axis="x", rotation=45)
+    ax.set_title("Profit by sub-category")
+    ax.set(xlabel="Sub-Category", ylabel="Total Profit ($)")
+    ax.tick_params(axis="x", rotation=45)
 
-    for container in axes[0, 1].containers:
-        axes[0, 1].bar_label(container, fmt="%.0f", fontsize=10, padding=3, label_type="edge")
+    for container in ax.containers:
+        ax.bar_label(container, fmt="%.0f", fontsize=10, padding=3, label_type="edge")
 
-    # Row 2, column 1
 
-    if pd.api.types.is_period_dtype(revenue["Month"]):
-        revenue['Month'] = revenue['Month'].dt.to_timestamp()
+def plot_revenue_trend(revenue, ax):
+    """Line chart of monthly sales and profit across the full date range."""
+    revenue = revenue.copy()
+    if isinstance(revenue["Month"].dtype, pd.PeriodDtype):
+        revenue["Month"] = revenue["Month"].dt.to_timestamp()
 
-    revenue_melted = revenue.melt(id_vars="Month", var_name="Metric", value_name="Amount")
+    melted = revenue.melt(id_vars="Month", var_name="Metric", value_name="Amount")
 
     sns.lineplot(
-        data=revenue_melted,
+        data=melted,
         x="Month",
         y="Amount",
         hue="Metric",
         marker="o",
         palette="Set2",
-        ax=axes[1, 0],
+        ax=ax,
         linewidth=2,
     )
-    axes[1, 0].set_title("Monthly revenue trend")
-    axes[1, 0].set(xlabel="Month", ylabel="Revenue ($)")
+    ax.set_title("Monthly revenue trend")
+    ax.set(xlabel="Month", ylabel="Revenue ($)")
 
-    # Row 2, column 2
-    colors = ["#ff474c" if v < 0 else "#90EE90" for v in discount["Avg_Profit"]]
+def plot_discount(discount, ax):
+    """Bar chart of average profit per discount tier — the profit cliff."""
+    colors = [COLOR_NEGATIVE if v < 0 else COLOR_POSITIVE for v in discount["Avg_Profit"]]
+
     sns.barplot(
         data=discount,
         x="Discount_Tier",
@@ -206,14 +211,30 @@ def get_dashboard(df, performance, sub, revenue, discount):
         palette=colors,
         hue="Discount_Tier",
         legend=False,
-        ax=axes[1, 1],
+        ax=ax,
     )
-    axes[1, 1].set_title("Average profit per discount tier")
-    axes[1, 1].set(xlabel="Discount Tier", ylabel="Average Profit ($)")
+    ax.set_title("Average profit per discount tier")
+    ax.set(xlabel="Discount Tier", ylabel="Average Profit ($)")
 
-    for container in axes[1, 1].containers:
-        axes[1, 1].bar_label(container, fmt="$%.0f", fontsize=10, padding=3, label_type="edge")
+    for container in ax.containers:
+        ax.bar_label(container, fmt="$%.0f", fontsize=10, padding=3, label_type="edge")
+
+def get_dashboard(performance, sub, revenue, discount, output_path="../outputs/dashboard.png"):
+    """
+    Build the 2x2 dashboard from pre-computed analysis tables and save it.
+
+    Each panel is delegated to a dedicated plot function so the layout logic
+    stays small and each chart can be modified or reused independently.
+    """
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
+    fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(16, 12))
+
+    plot_regional(performance, axes[0, 0])
+    plot_sub_category(sub, axes[0, 1])
+    plot_revenue_trend(revenue, axes[1, 0])
+    plot_discount(discount, axes[1, 1])
 
     plt.tight_layout()
-    plt.savefig("../outputs/dashboard.png", dpi=150, bbox_inches="tight")
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.show()
