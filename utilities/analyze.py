@@ -2,7 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# sns.set_theme(style="whitegrid")
+sns.set_theme(style="whitegrid")
 
 
 def get_regional_performance(df):
@@ -115,26 +115,31 @@ def get_dashboard(df, performance, sub, revenue, discount):
     axes[0, 0].set(xlabel="Region", ylabel="Amount ($)")
 
     for container in axes[0, 0].containers:
-        axes[0, 0].bar_label(container, fmt="R%.0f", fontsize=10, padding=3)
+        axes[0, 0].bar_label(container, fmt="$%.0f", fontsize=10, padding=3)
 
     # Row 1, column 2
+    colors = ["#ff474c" if v < 0 else "#90EE90" for v in sub["Total_Profit"]]
     sns.barplot(
         data=sub,
         x="Sub-Category",
         y="Total_Profit",
-        palette="Blues_d",
+        palette=colors,
+        hue="Sub-Category",
+        legend=False,
         ax=axes[0, 1],
     )
     axes[0, 1].set_title("Profit by sub-category")
     axes[0, 1].set(xlabel="Sub-Category", ylabel="Total Profit ($)")
+    axes[0, 1].tick_params(axis="x", rotation=45)
 
-    # for index, row in sub.iterrows():
-    #     plt.text(index, row["Total_Profit"] + 10, f"R{row["Total_Profit"]}",
-    #              ha="Center", fontsize=16)
+    for container in axes[0, 1].containers:
+        axes[0, 1].bar_label(container, fmt="%.0f", fontsize=10, padding=3, label_type="edge")
 
     # Row 2, column 1
+
     if pd.api.types.is_period_dtype(revenue["Month"]):
         revenue['Month'] = revenue['Month'].dt.to_timestamp()
+
     revenue_melted = revenue.melt(id_vars="Month", var_name="Metric", value_name="Amount")
 
     sns.lineplot(
@@ -151,20 +156,22 @@ def get_dashboard(df, performance, sub, revenue, discount):
     axes[1, 0].set(xlabel="Month", ylabel="Revenue ($)")
 
     # Row 2, column 2
+    colors = ["#ff474c" if v < 0 else "#90EE90" for v in discount["Avg_Profit"]]
     sns.barplot(
         data=discount,
         x="Discount_Tier",
         y="Avg_Profit",
-        palette="Set1",
+        palette=colors,
+        hue="Discount_Tier",
+        legend=False,
         ax=axes[1, 1],
     )
     axes[1, 1].set_title("Average profit per discount tier")
     axes[1, 1].set(xlabel="Discount Tier", ylabel="Average Profit ($)")
 
-    # for index, row in revenue.iterrows():
-    #     plt.text(index, row["Avg_Profit"] + 10, f"R{row["Avg_Profit"]}",
-    #              ha="Center", fontsize=16)
+    for container in axes[1, 1].containers:
+        axes[1, 1].bar_label(container, fmt="$%.0f", fontsize=10, padding=3, label_type="edge")
 
-    plt.legend(fontsize="x-large")
     plt.tight_layout()
+    plt.savefig("../outputs/dashboard.png", dpi=150, bbox_inches="tight")
     plt.show()
