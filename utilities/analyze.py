@@ -1,69 +1,105 @@
+"""
+Analysis and visualisation utilities for the Superstore project.
+
+Provides one function per analytical question (regional performance, top
+products, categories, revenue trends, discount diagnostics), plus a dashboard
+builder that composes a 2x2 figure from those analyses.
+"""
+
+import os
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
 sns.set_theme(style="whitegrid")
 
+DISCOUNT_BINS = [-0.001, 0.0, 0.15, 0.30, 0.50, 1.0]
+DISCOUNT_LABELS = [
+    "No Discount",
+    "Light (1-15%)",
+    "Moderate (16-30%)",
+    "High (31-50%)",
+    "Deep (50%+)",
+]
+
+COLOR_POSITIVE = "#90EE90"
+COLOR_NEGATIVE = "#ff474c"
+
 
 def get_regional_performance(df):
-    performance = df.groupby("Region").agg(
-        Total_Sales = ("Sales", "sum"),
-        Total_Profit = ("Profit", "sum"),
-        Count = ("Sales", "count"),
-    ).sort_values("Total_Sales", ascending=False).reset_index()
-
-    # print(f"Regional Performance:\n{performance}")
-    return performance
+    """Aggregate sales, profit, and order count per region."""
+    return (
+        df.groupby("Region").agg(
+            Total_Sales=("Sales", "sum"),
+            Total_Profit=("Profit", "sum"),
+            Count=("Sales", "count"),
+        ).sort_values("Total_Sales", ascending=False).reset_index()
+    )
 
 def get_top_products(df):
-    products = df.groupby("Product Name").agg(
-        Total_Sales = ("Sales", "sum"),
-        Total_Profit = ("Profit", "sum"),
-        Count = ("Sales", "count"),
-    ).sort_values("Total_Sales", ascending=False).reset_index()
-
-    # products.columns = ["Product Name", "Total_Sales", "Total_Profit", "Count"]
-
-    # print(f"Top Products:\n{products.head(10)}")
-    return products
+    """Aggregate sales, profit, and order count per product, sorted by sales."""
+    return (
+        df.groupby("Product Name").agg(
+            Total_Sales=("Sales", "sum"),
+            Total_Profit=("Profit", "sum"),
+            Count=("Sales", "count"),
+        ).sort_values("Total_Sales", ascending=False).reset_index()
+    )
 
 def get_high_value_categories(df):
+    """
+    Aggregate sales/profit at three levels of granularity:
+    - by Category
+    - by Sub-Category (sorted by profit to make loss-makers obvious)
+    - by Category + Sub-Category (hierarchical view)
+    Returns all three so the caller can choose which to display.
+    """
     categories = df.groupby("Category").agg(
         Total_Sales = ("Sales", "sum"),
         Total_Profit = ("Profit", "sum"),
         Count = ("Sales", "count"),
     ).sort_values("Total_Sales", ascending=False).reset_index()
-    # print(f"Most valuable categories:\n{categories}")
 
     sub_categories = df.groupby("Sub-Category").agg(
         Total_Sales = ("Sales", "sum"),
         Total_Profit = ("Profit", "sum"),
         Count = ("Sales", "count"),
     ).sort_values("Total_Profit", ascending=False).reset_index()
-    # print(f"\n\nMost valuable sub-categories:\n{sub_categories}")
 
     combined = df.groupby(["Category", "Sub-Category"]).agg(
         Total_Sales = ("Sales", "sum"),
         Total_Profit = ("Profit", "sum"),
         Count = ("Sales", "count"),
     )
-    # print(f"\n\nMost valuable categories and sub-categories combined:\n{combined}")
 
     return categories, sub_categories, combined
 
 def get_revenue_trends(df):
+    """
+    Aggregate sales and profit by month, returning a tidy time series.
+
+    Works on a local copy so the caller's DataFrame isn't mutated with the
+    intermediate 'Month' column.
+    """
+    df = df.copy()
     df["Month"] = df["Order Date"].dt.to_period("M")
 
-    monthly_revenue = df.groupby("Month").agg(
-        Total_Sales = ("Sales", "sum"),
-        Total_Profit = ("Profit", "sum"),
-    ).sort_values("Month").reset_index()
-
-    # print(f"Monthly Revenue:\n{monthly_revenue}")
-
-    return monthly_revenue
+    return (
+        df.groupby("Month").agg(
+            Total_Sales=("Sales", "sum"),
+            Total_Profit=("Profit", "sum"),
+        ).sort_values("Month").reset_index()
+    )
 
 def discount_analysis(df):
+    """
+    Bin orders into discount tiers and compute the typical profit per tier.
+
+    The key question this answers: at what discount level does the average
+    order start losing money? Works on a local copy to avoid silently
+    adding a 'Discount_Tier' column to the caller's DataFrame.
+    """
+    df = df.copy()
     df["Discount_Tier"] = pd.cut(
         df["Discount"],
         bins=[-0.001, 0.0, 0.15, 0.30, 0.50, 1.0],
@@ -71,30 +107,36 @@ def discount_analysis(df):
         include_lowest=True,
     )
 
-    bins_grouped = df.groupby("Discount_Tier", observed=False).agg(
-        Avg_Profit = ("Profit", "mean"),
-        Avg_Sales = ("Sales", "mean"),
-        Count = ("Sales", "count"),
-    ).sort_values("Avg_Profit", ascending=False).reset_index()
-
-    return bins_grouped
+    return (
+        df.groupby("Discount_Tier", observed=False).agg(
+            Avg_Profit=("Profit", "mean"),
+            Avg_Sales=("Sales", "mean"),
+            Count=("Sales", "count"),
+        ).sort_values("Avg_Profit", ascending=False).reset_index()
+    )
 
 def sub_category_analysis(df):
-    sub_categories_grouped = df.groupby("Sub-Category", observed=False).agg(
+    """
+    Per-sub-category view of average discount alongside average profit.
+
+    Used to test whether heavily-discounted sub-categories are the same ones
+    losing money — a more nuanced question than the order-level cut.
+    """
+    grouped = df.groupby("Sub-Category", observed=False).agg(
         Avg_Discount = ("Discount", "mean"),
         Avg_Profit = ("Profit", "mean"),
         Total_Profit = ("Profit", "sum"),
         Count = ("Sales", "count"),
     ).sort_values("Avg_Discount", ascending=False).reset_index()
 
-    sub_categories_grouped["Discount_Tier"] = pd.cut(
-        sub_categories_grouped["Avg_Discount"],
-        bins=[-0.001, 0.0, 0.15, 0.30, 0.50, 1.0],
-        labels=["No Discount", "Light (1-15%)", "Moderate (16-30%)", "High (31-50%)", "Deep (50%+)"],
+    grouped["Discount_Tier"] = pd.cut(
+        grouped["Avg_Discount"],
+        bins=DISCOUNT_BINS,
+        labels=DISCOUNT_LABELS,
         include_lowest=True,
     )
 
-    return sub_categories_grouped
+    return grouped
 
 def get_dashboard(df, performance, sub, revenue, discount):
     fig, axes = plt.subplots(nrows=2, ncols=2, figsize=(16, 12))
