@@ -65,15 +65,32 @@ def discount_analysis(df):
         bins=[-0.001, 0.0, 0.15, 0.30, 0.50, 1.0],
         labels=["No Discount", "Light (1-15%)", "Moderate (16-30%)", "High (31-50%)", "Deep (50%+)"],
         include_lowest=True,
-        ordered=False,
     )
 
-    bins_grouped = df.groupby("Discount_Tier").agg(
+    bins_grouped = df.groupby("Discount_Tier", observed=False).agg(
         Avg_Profit = ("Profit", "mean"),
         Avg_Sales = ("Sales", "mean"),
         Count = ("Sales", "count"),
     ).sort_values("Avg_Profit", ascending=False).reset_index()
 
     return bins_grouped
+
+def sub_category_analysis(df):
+    sub_categories_grouped = df.groupby("Sub-Category", observed=False).agg(
+        Avg_Discount = ("Discount", "mean"),
+        Avg_Profit = ("Profit", "mean"),
+        Total_Profit = ("Profit", "sum"),
+        Count = ("Sales", "count"),
+    ).sort_values("Avg_Discount", ascending=False).reset_index()
+
+    sub_categories_grouped["Discount_Tier"] = pd.cut(
+        sub_categories_grouped["Avg_Discount"],
+        bins=[-0.001, 0.0, 0.15, 0.30, 0.50, 1.0],
+        labels=["No Discount", "Light (1-15%)", "Moderate (16-30%)", "High (31-50%)", "Deep (50%+)"],
+        include_lowest=True,
+    )
+
+    return sub_categories_grouped
+
 
 
